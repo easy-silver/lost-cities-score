@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import './App.css'
 
 const EXPEDITIONS = [
@@ -100,6 +100,31 @@ export default function App() {
   const [active, setActive] = useState(0)
   const [showResult, setShowResult] = useState(false)
   const [bonuses, setBonuses] = useState([0, 0])
+  const [installPrompt, setInstallPrompt] = useState(null)
+  const [showInstallBanner, setShowInstallBanner] = useState(false)
+  const deferredPrompt = useRef(null)
+
+  useEffect(() => {
+    const handler = (e) => {
+      e.preventDefault()
+      deferredPrompt.current = e
+      setInstallPrompt(e)
+      setShowInstallBanner(true)
+    }
+    window.addEventListener('beforeinstallprompt', handler)
+    return () => window.removeEventListener('beforeinstallprompt', handler)
+  }, [])
+
+  const handleInstall = async () => {
+    if (!deferredPrompt.current) return
+    deferredPrompt.current.prompt()
+    const { outcome } = await deferredPrompt.current.userChoice
+    if (outcome === 'accepted') {
+      deferredPrompt.current = null
+      setInstallPrompt(null)
+    }
+    setShowInstallBanner(false)
+  }
 
   const totals = useMemo(() =>
     players.map((p, i) =>
@@ -267,6 +292,16 @@ export default function App() {
       <button className="reset-btn" onClick={reset}>새 게임 시작</button>
 
       <div className="formula-note">(숫자 합계 − 20) × 연구 배율</div>
+
+      {showInstallBanner && (
+        <div className="install-banner">
+          <span>홈 화면에 추가하면 앱처럼 쓸 수 있어요</span>
+          <div className="install-banner-btns">
+            <button className="install-btn" onClick={handleInstall}>추가</button>
+            <button className="install-dismiss" onClick={() => setShowInstallBanner(false)}>✕</button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

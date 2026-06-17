@@ -325,6 +325,60 @@
 }
 .reset-btn:hover { color: #C9A36A; border-color: #7B5A2E; }
 
+/* ── Install banner ── */
+.install-banner {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 32px);
+  max-width: 480px;
+  background: #3D2510;
+  border: 2px solid #7B4F1E;
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #DDB97A;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  z-index: 100;
+}
+.install-banner-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.install-btn {
+  background: #7B4F1E;
+  color: #FFE0A0;
+  border: none;
+  border-radius: 10px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 800;
+  font-family: 'Baloo 2', sans-serif;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.install-btn:hover { background: #9B6528; }
+.install-dismiss {
+  background: transparent;
+  color: #7B4F1E;
+  border: none;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 4px 6px;
+  line-height: 1;
+  transition: color 0.12s;
+}
+.install-dismiss:hover { color: #C9A36A; }
+
 /* ── Formula note ── */
 .formula-note {
   text-align: center;
