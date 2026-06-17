@@ -76,11 +76,10 @@ function ExpeditionCard({ exp, state, onChange, opponentCards, opponentInvest })
             <button
               key={n}
               className={`chip${on ? ' chip--on' : ''}${blocked ? ' chip--blocked' : ''}`}
-              onPointerDown={(e) => {
-                if (e.pointerType === 'touch') {
-                  e.preventDefault()
-                  toggleCard(n)
-                }
+              onTouchEnd={(e) => {
+                if (blocked) return
+                e.preventDefault()
+                toggleCard(n)
               }}
               onClick={() => toggleCard(n)}
               disabled={blocked}
