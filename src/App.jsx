@@ -23,8 +23,6 @@ function calcScore({ invest, cards }) {
 function ExpeditionCard({ exp, state, onChange, opponentCards, opponentInvest }) {
   const score = calcScore(state)
   const started = score !== null
-  const warn = state.invest > 0 && state.cards.length === 0
-
   const toggleCard = (n) => {
     const cards = state.cards.includes(n)
       ? state.cards.filter(c => c !== n)
@@ -92,9 +90,6 @@ function ExpeditionCard({ exp, state, onChange, opponentCards, opponentInvest })
         })}
       </div>
 
-      <div className="warn-msg" style={{ color: exp.badgeText, visibility: warn ? 'visible' : 'hidden' }}>
-        ⚠ 숫자 카드가 없어요 → {(0 - 20) * (state.invest + 1)}점
-      </div>
     </div>
   )
 }
