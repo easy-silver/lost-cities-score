@@ -168,6 +168,7 @@ export default function App() {
     setActive(0)
     setShowResult(false)
     setBonuses([0, 0])
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   return (
