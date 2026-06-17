@@ -92,11 +92,9 @@ function ExpeditionCard({ exp, state, onChange, opponentCards, opponentInvest })
         })}
       </div>
 
-      {warn && (
-        <div className="warn-msg" style={{ color: exp.badgeText }}>
-          ⚠ 숫자 카드가 없어요 → {(0 - 20) * (state.invest + 1)}점
-        </div>
-      )}
+      <div className="warn-msg" style={{ color: exp.badgeText, visibility: warn ? 'visible' : 'hidden' }}>
+        ⚠ 숫자 카드가 없어요 → {(0 - 20) * (state.invest + 1)}점
+      </div>
     </div>
   )
 }
