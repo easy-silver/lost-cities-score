@@ -140,6 +140,9 @@
   transition: background 0.1s, color 0.1s, opacity 0.1s;
 }
 .invest-multi-btn:hover { opacity: 0.8; }
+.invest-multi-btn--blocked {
+  cursor: not-allowed !important;
+}
 .exp-score {
   font-size: 20px;
   font-weight: 800;
@@ -170,6 +173,10 @@
 }
 .chip:hover { opacity: 0.85; }
 .chip--on:hover { opacity: 1; }
+.chip--blocked {
+  opacity: 0.3 !important;
+  cursor: not-allowed !important;
+}
 
 /* ── Warn ── */
 .warn-msg {

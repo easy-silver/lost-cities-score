@@ -20,7 +20,7 @@ function calcScore({ invest, cards }) {
   return (sum - 20) * (invest + 1)
 }
 
-function ExpeditionCard({ exp, state, onChange }) {
+function ExpeditionCard({ exp, state, onChange, opponentCards, opponentInvest }) {
   const score = calcScore(state)
   const started = score !== null
   const warn = state.invest > 0 && state.cards.length === 0
@@ -45,16 +45,21 @@ function ExpeditionCard({ exp, state, onChange }) {
         <div className="invest-ctrl">
           {[1, 2, 3].map(n => {
             const on = state.invest === n
+            const blocked = n > 3 - opponentInvest
             return (
               <button
                 key={n}
-                className="invest-multi-btn"
+                className={`invest-multi-btn${blocked ? ' invest-multi-btn--blocked' : ''}`}
                 onClick={() => toggleInvest(n)}
-                style={on
-                  ? { background: exp.chipOn, color: exp.chipOnText, borderColor: exp.chipOn }
-                  : { background: 'transparent', color: exp.chipOff, borderColor: exp.chipOff, opacity: 0.45 }
+                disabled={blocked}
+                title={blocked ? '상대방이 사용 중인 연구 카드' : undefined}
+                style={blocked
+                  ? { background: 'transparent', color: exp.chipOff, borderColor: exp.chipOff, opacity: 0.3 }
+                  : on
+                    ? { background: exp.chipOn, color: exp.chipOnText, borderColor: exp.chipOn }
+                    : { background: 'transparent', color: exp.chipOff, borderColor: exp.chipOff, opacity: 0.45 }
                 }
-              >×{n + 1}</button>
+              >{blocked ? '🔒' : `×${n + 1}`}</button>
             )
           })}
         </div>
@@ -66,17 +71,22 @@ function ExpeditionCard({ exp, state, onChange }) {
       <div className="chips">
         {NUMBERS.map(n => {
           const on = state.cards.includes(n)
+          const blocked = opponentCards.includes(n)
           return (
             <button
               key={n}
-              className={`chip${on ? ' chip--on' : ''}`}
+              className={`chip${on ? ' chip--on' : ''}${blocked ? ' chip--blocked' : ''}`}
               onClick={() => toggleCard(n)}
-              style={on
-                ? { background: exp.chipOn, color: exp.chipOnText, borderColor: exp.chipOn, opacity: 1 }
-                : { background: 'transparent', color: exp.chipOff, borderColor: exp.chipOff }
+              disabled={blocked}
+              title={blocked ? '상대방이 선택한 카드' : undefined}
+              style={blocked
+                ? { background: 'transparent', color: exp.chipOff, borderColor: exp.chipOff }
+                : on
+                  ? { background: exp.chipOn, color: exp.chipOnText, borderColor: exp.chipOn, opacity: 1 }
+                  : { background: 'transparent', color: exp.chipOff, borderColor: exp.chipOff }
               }
             >
-              {n}
+              {blocked ? '🔒' : n}
             </button>
           )
         })}
@@ -173,6 +183,8 @@ export default function App() {
             exp={e}
             state={players[active][e.key]}
             onChange={next => update(e.key, next)}
+            opponentCards={players[1 - active][e.key].cards}
+            opponentInvest={players[1 - active][e.key].invest}
           />
         ))}
       </div>
