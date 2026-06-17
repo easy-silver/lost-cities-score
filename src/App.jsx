@@ -1,0 +1,230 @@
+import { useState, useMemo } from 'react'
+import './App.css'
+
+const EXPEDITIONS = [
+  { key: 'yellow', label: '노랑', icon: '🏺', bg: '#FBF1CF', border: '#EF9F27', chipOn: '#D4900A', chipOnText: '#FBF1CF', chipOff: '#EF9F27', text: '#633806', badge: '#FAEEDA', badgeText: '#854F0B' },
+  { key: 'blue',   label: '파랑', icon: '⛵', bg: '#DCE8F2', border: '#85B7EB', chipOn: '#378ADD', chipOnText: '#E6F1FB', chipOff: '#85B7EB', text: '#0C447C', badge: '#B5D4F4', badgeText: '#185FA5' },
+  { key: 'purple', label: '보라', icon: '🔮', bg: '#EBE0F5', border: '#A87CC8', chipOn: '#7A4AB0', chipOnText: '#F0E0FF', chipOff: '#A87CC8', text: '#3D1A60', badge: '#D5B8EE', badgeText: '#602890' },
+  { key: 'green',  label: '초록', icon: '🌴', bg: '#E2EDD8', border: '#8FBB5E', chipOn: '#5D9628', chipOnText: '#E2EDD8', chipOff: '#8FBB5E', text: '#2A5010', badge: '#C0DD97', badgeText: '#3B6D11' },
+  { key: 'red',    label: '빨강', icon: '🌋', bg: '#F2DDD8', border: '#D4826A', chipOn: '#B84E35', chipOnText: '#F2DDD8', chipOff: '#D4826A', text: '#6B2010', badge: '#F0BFB0', badgeText: '#8C3020' },
+]
+
+const NUMBERS = [2, 3, 4, 5, 6, 7, 8, 9, 10]
+
+const emptyExp = () => ({ invest: 0, cards: [] })
+const emptyPlayer = () => Object.fromEntries(EXPEDITIONS.map(e => [e.key, emptyExp()]))
+
+function calcScore({ invest, cards }) {
+  if (invest === 0 && cards.length === 0) return null
+  const sum = cards.reduce((a, b) => a + b, 0)
+  return (sum - 20) * (invest + 1)
+}
+
+function ExpeditionCard({ exp, state, onChange }) {
+  const score = calcScore(state)
+  const started = score !== null
+  const warn = state.invest > 0 && state.cards.length === 0
+
+  const toggleCard = (n) => {
+    const cards = state.cards.includes(n)
+      ? state.cards.filter(c => c !== n)
+      : [...state.cards, n].sort((a, b) => a - b)
+    onChange({ ...state, cards })
+  }
+
+  const toggleInvest = (n) => {
+    onChange({ ...state, invest: state.invest === n ? 0 : n })
+  }
+
+  return (
+    <div className="exp-card" style={{ background: exp.bg, border: `2px solid ${exp.border}` }}>
+      <div className="exp-header">
+        <span className="exp-title" style={{ color: exp.text }}>
+          {exp.icon} {exp.label} 원정대
+        </span>
+        <div className="invest-ctrl">
+          {[1, 2, 3].map(n => {
+            const on = state.invest === n
+            return (
+              <button
+                key={n}
+                className="invest-multi-btn"
+                onClick={() => toggleInvest(n)}
+                style={on
+                  ? { background: exp.chipOn, color: exp.chipOnText, borderColor: exp.chipOn }
+                  : { background: 'transparent', color: exp.chipOff, borderColor: exp.chipOff, opacity: 0.45 }
+                }
+              >×{n + 1}</button>
+            )
+          })}
+        </div>
+        <span className="exp-score" style={{ color: !started ? exp.chipOff : score < 0 ? '#E07050' : exp.text, opacity: !started ? 0.5 : 1 }}>
+          {started ? score : '—'}
+        </span>
+      </div>
+
+      <div className="chips">
+        {NUMBERS.map(n => {
+          const on = state.cards.includes(n)
+          return (
+            <button
+              key={n}
+              className={`chip${on ? ' chip--on' : ''}`}
+              onClick={() => toggleCard(n)}
+              style={on
+                ? { background: exp.chipOn, color: exp.chipOnText, borderColor: exp.chipOn, opacity: 1 }
+                : { background: 'transparent', color: exp.chipOff, borderColor: exp.chipOff }
+              }
+            >
+              {n}
+            </button>
+          )
+        })}
+      </div>
+
+      {warn && (
+        <div className="warn-msg" style={{ color: exp.badgeText }}>
+          ⚠ 숫자 카드가 없어요 → {(0 - 20) * (state.invest + 1)}점
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function App() {
+  const [players, setPlayers] = useState([emptyPlayer(), emptyPlayer()])
+  const [names, setNames] = useState(['탐험가 1', '탐험가 2'])
+  const [active, setActive] = useState(0)
+  const [showResult, setShowResult] = useState(false)
+
+  const totals = useMemo(() =>
+    players.map(p =>
+      EXPEDITIONS.reduce((sum, e) => sum + (calcScore(p[e.key]) ?? 0), 0)
+    ), [players])
+
+  const leader = totals[0] === totals[1] ? null : totals[0] > totals[1] ? 0 : 1
+  const diff = Math.abs(totals[0] - totals[1])
+
+  const update = (expKey, next) => {
+    setPlayers(prev => {
+      const copy = prev.map(p => ({ ...p }))
+      copy[active] = { ...copy[active], [expKey]: next }
+      return copy
+    })
+  }
+
+  const reset = () => {
+    if (!window.confirm('새 게임을 시작할까요? 현재 점수가 초기화됩니다.')) return
+    setPlayers([emptyPlayer(), emptyPlayer()])
+    setNames(['탐험가 1', '탐험가 2'])
+    setActive(0)
+    setShowResult(false)
+  }
+
+  return (
+    <div className="app">
+      <header className="app-header">
+        <div className="app-eyebrow">✦ EXPEDITION LEDGER ✦</div>
+        <h1 className="app-title">로스트 시티</h1>
+        <div className="app-subtitle">점수 계산기</div>
+      </header>
+
+      {/* Score cards — tap to switch player */}
+      <div className="score-row">
+        {[0, 1].map(i => {
+          const isLeader = leader === i
+          const isActive = active === i
+          return (
+            <button
+              key={i}
+              className={`score-card ${isActive ? 'score-card--active' : ''} ${isLeader ? 'score-card--leader' : ''}`}
+              onClick={() => setActive(i)}
+            >
+              <div className="leader-banner" style={{ visibility: isLeader ? 'visible' : 'hidden' }}>
+                ♛ 선두! +{diff}점
+              </div>
+              <input
+                className="player-name"
+                value={names[i]}
+                onChange={e => { const n = [...names]; n[i] = e.target.value; setNames(n) }}
+                onClick={e => e.stopPropagation()}
+                maxLength={10}
+                style={{ color: isLeader ? '#FFE0A0' : '#C9A36A' }}
+              />
+              <div className="total-score" style={{ color: isLeader ? '#FFE0A0' : '#C9A36A' }}>
+                {totals[i]}
+              </div>
+              <div className="trailing-note" style={{ visibility: (!isLeader && leader !== null) ? 'visible' : 'hidden' }}>
+                −{diff}점 뒤처짐
+              </div>
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="player-tab">
+        <span>{names[active]}의 원정대 입력 중</span>
+      </div>
+
+      <div className="expeditions">
+        {EXPEDITIONS.map(e => (
+          <ExpeditionCard
+            key={e.key}
+            exp={e}
+            state={players[active][e.key]}
+            onChange={next => update(e.key, next)}
+          />
+        ))}
+      </div>
+
+      {/* Full result */}
+      <button className="result-toggle" onClick={() => setShowResult(v => !v)}>
+        {showResult ? '▲ 결과 닫기' : '▼ 전체 결과 보기'}
+      </button>
+
+      {showResult && (
+        <div className="result-panel">
+          <table className="result-table">
+            <thead>
+              <tr>
+                <th>원정대</th>
+                {names.map((n, i) => <th key={i}>{n}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {EXPEDITIONS.map(e => {
+                const scores = players.map(p => calcScore(p[e.key]))
+                return (
+                  <tr key={e.key}>
+                    <td className="result-exp">{e.icon} {e.label}</td>
+                    {scores.map((s, i) => (
+                      <td key={i} className={s !== null && s < 0 ? 'neg' : ''}>
+                        {s !== null ? s : '—'}
+                      </td>
+                    ))}
+                  </tr>
+                )
+              })}
+              <tr className="total-row">
+                <td>합계</td>
+                {totals.map((t, i) => (
+                  <td key={i} className={leader === i ? 'winner-cell' : ''}>{t}</td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+
+          <div className="winner-banner-big">
+            {leader !== null
+              ? `♛ ${names[leader]} 승리! (${diff}점 차)`
+              : '🤝 동점!'}
+          </div>
+        </div>
+      )}
+
+      <button className="reset-btn" onClick={reset}>새 게임 시작</button>
+
+      <div className="formula-note">(숫자 합계 − 20) × 연구 배율</div>
+    </div>
+  )
+}
