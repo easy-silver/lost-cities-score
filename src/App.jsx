@@ -24,14 +24,16 @@ function ExpeditionCard({ exp, state, onChange, opponentCards, opponentInvest })
   const score = calcScore(state)
   const started = score !== null
   const toggleCard = (n) => {
-    const cards = state.cards.includes(n)
-      ? state.cards.filter(c => c !== n)
-      : [...state.cards, n].sort((a, b) => a - b)
-    onChange({ ...state, cards })
+    onChange(prev => {
+      const cards = prev.cards.includes(n)
+        ? prev.cards.filter(c => c !== n)
+        : [...prev.cards, n].sort((a, b) => a - b)
+      return { ...prev, cards }
+    })
   }
 
   const toggleInvest = (n) => {
-    onChange({ ...state, invest: state.invest === n ? 0 : n })
+    onChange(prev => ({ ...prev, invest: prev.invest === n ? 0 : n }))
   }
 
   return (
@@ -137,7 +139,8 @@ export default function App() {
   const update = (expKey, next) => {
     setPlayers(prev => {
       const copy = prev.map(p => ({ ...p }))
-      copy[active] = { ...copy[active], [expKey]: next }
+      const nextState = typeof next === 'function' ? next(copy[active][expKey]) : next
+      copy[active] = { ...copy[active], [expKey]: nextState }
       return copy
     })
   }
