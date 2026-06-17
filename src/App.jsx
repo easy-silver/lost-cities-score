@@ -106,11 +106,12 @@ export default function App() {
   const [names, setNames] = useState(['탐험가 1', '탐험가 2'])
   const [active, setActive] = useState(0)
   const [showResult, setShowResult] = useState(false)
+  const [bonuses, setBonuses] = useState([0, 0])
 
   const totals = useMemo(() =>
-    players.map(p =>
-      EXPEDITIONS.reduce((sum, e) => sum + (calcScore(p[e.key]) ?? 0), 0)
-    ), [players])
+    players.map((p, i) =>
+      EXPEDITIONS.reduce((sum, e) => sum + (calcScore(p[e.key]) ?? 0), 0) + bonuses[i] * 10
+    ), [players, bonuses])
 
   const leader = totals[0] === totals[1] ? null : totals[0] > totals[1] ? 0 : 1
   const diff = Math.abs(totals[0] - totals[1])
@@ -123,12 +124,24 @@ export default function App() {
     })
   }
 
+  const setBonus = (i, d) => {
+    setBonuses(prev => {
+      const next = [...prev]
+      const newVal = next[i] + d
+      if (newVal < 0 || newVal > 5) return prev
+      if (next[0] + next[1] + d > 5) return prev
+      next[i] = newVal
+      return next
+    })
+  }
+
   const reset = () => {
     if (!window.confirm('새 게임을 시작할까요? 현재 점수가 초기화됩니다.')) return
     setPlayers([emptyPlayer(), emptyPlayer()])
     setNames(['탐험가 1', '탐험가 2'])
     setActive(0)
     setShowResult(false)
+    setBonuses([0, 0])
   }
 
   return (
@@ -151,7 +164,7 @@ export default function App() {
               onClick={() => setActive(i)}
             >
               <div className="leader-banner" style={{ visibility: isLeader ? 'visible' : 'hidden' }}>
-                ♛ 선두! +{diff}점
+                ♛ 선두!
               </div>
               <input
                 className="player-name"
@@ -163,9 +176,6 @@ export default function App() {
               />
               <div className="total-score" style={{ color: isLeader ? '#FFE0A0' : '#C9A36A' }}>
                 {totals[i]}
-              </div>
-              <div className="trailing-note" style={{ visibility: (!isLeader && leader !== null) ? 'visible' : 'hidden' }}>
-                −{diff}점 뒤처짐
               </div>
             </button>
           )
@@ -187,6 +197,27 @@ export default function App() {
             opponentInvest={players[1 - active][e.key].invest}
           />
         ))}
+      </div>
+
+      <div className="bonus-panel">
+        <div className="bonus-title">⭐ 보너스 카드 (각 10점)</div>
+        <div className="bonus-row">
+          {[0, 1].map(i => {
+            const total = bonuses[0] + bonuses[1]
+            const canAdd = bonuses[i] < 5 && total < 5
+            const canSub = bonuses[i] > 0
+            return (
+              <div key={i} className="bonus-player">
+                <span className="bonus-player-name">{names[i]}</span>
+                <div className="bonus-ctrl">
+                  <button className="bonus-btn" onClick={() => setBonus(i, -1)} disabled={!canSub}>−</button>
+                  <span className="bonus-count">{bonuses[i]}</span>
+                  <button className="bonus-btn" onClick={() => setBonus(i, 1)} disabled={!canAdd}>+</button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
       </div>
 
       {/* Full result */}
@@ -217,6 +248,12 @@ export default function App() {
                   </tr>
                 )
               })}
+              <tr>
+                <td className="result-exp">⭐ 보너스</td>
+                {bonuses.map((b, i) => (
+                  <td key={i}>{b > 0 ? `+${b * 10}` : '—'}</td>
+                ))}
+              </tr>
               <tr className="total-row">
                 <td>합계</td>
                 {totals.map((t, i) => (
