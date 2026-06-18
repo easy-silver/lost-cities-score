@@ -107,6 +107,7 @@ export default function App() {
   const [active, setActive] = useState(0)
   const [showResult, setShowResult] = useState(false)
   const [bonuses, setBonuses] = useState([0, 0])
+  const [flipped, setFlipped] = useState([false, false])
   const [installPrompt, setInstallPrompt] = useState(null)
   const [showInstallBanner, setShowInstallBanner] = useState(false)
   const deferredPrompt = useRef(null)
@@ -209,12 +210,13 @@ export default function App() {
         })}
       </div>
 
-      <div className="player-tab">
-        <span>{names[active]}의 원정대 입력 중</span>
+      <div className="player-tab-row">
+        <div className="player-tab">{names[active]}의 원정대 입력 중</div>
+        <button className="flip-btn" onClick={() => setFlipped(v => { const n = [...v]; n[active] = !n[active]; return n })} title="원정대 순서 뒤집기">{flipped[active] ? '↑' : '↓'}</button>
       </div>
 
       <div className="expeditions">
-        {EXPEDITIONS.map(e => (
+        {(flipped[active] ? [...EXPEDITIONS].reverse() : EXPEDITIONS).map(e => (
           <ExpeditionCard
             key={e.key}
             exp={e}
