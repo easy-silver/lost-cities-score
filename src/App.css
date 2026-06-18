@@ -412,3 +412,179 @@
   font-weight: 600;
   padding-bottom: 8px;
 }
+
+/* ── Lobby ── */
+.lobby-panel {
+  background: #3D2510;
+  border: 2px solid #5C3A1A;
+  border-radius: 22px;
+  padding: 28px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 8px;
+}
+.lobby-create-btn {
+  background: #7B4F1E;
+  color: #FFE0A0;
+  border: none;
+  border-radius: 16px;
+  padding: 16px;
+  font-size: 16px;
+  font-weight: 800;
+  font-family: 'Baloo 2', sans-serif;
+  width: 100%;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.lobby-create-btn:hover:not(:disabled) { background: #9B6528; }
+.lobby-create-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.lobby-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #5C3A1A;
+  font-size: 12px;
+  font-weight: 700;
+}
+.lobby-divider::before,
+.lobby-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #5C3A1A;
+}
+.lobby-join {
+  display: flex;
+  gap: 8px;
+}
+.lobby-code-input {
+  flex: 1;
+  background: #2C1A0A;
+  border: 2px solid #5C3A1A;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 18px;
+  font-weight: 800;
+  font-family: 'Baloo 2', sans-serif;
+  color: #DDB97A;
+  letter-spacing: 0.15em;
+  text-align: center;
+  outline: none;
+}
+.lobby-code-input:focus { border-color: #C9A36A; }
+.lobby-code-input::placeholder { color: #5C3A1A; letter-spacing: 0; font-size: 14px; }
+.lobby-join-btn {
+  background: #5C3A1A;
+  color: #DDB97A;
+  border: 2px solid #7B4F1E;
+  border-radius: 12px;
+  padding: 12px 18px;
+  font-size: 14px;
+  font-weight: 800;
+  font-family: 'Baloo 2', sans-serif;
+  cursor: pointer;
+  transition: background 0.15s;
+  white-space: nowrap;
+}
+.lobby-join-btn:hover:not(:disabled) { background: #7B4F1E; }
+.lobby-join-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.lobby-error {
+  color: #E07050;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* ── Room bar ── */
+.room-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #3D2510;
+  border: 2px solid #5C3A1A;
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+.room-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #7B5A2E;
+  white-space: nowrap;
+}
+.room-code {
+  flex: 1;
+  background: transparent;
+  border: none;
+  font-size: 22px;
+  font-weight: 800;
+  font-family: 'Baloo 2', sans-serif;
+  color: #DDB97A;
+  letter-spacing: 0.18em;
+  text-align: center;
+  cursor: pointer;
+  padding: 0;
+}
+.room-code:hover { color: #FFE0A0; }
+.room-share-btn {
+  background: #5C3A1A;
+  border: none;
+  border-radius: 8px;
+  width: 32px;
+  height: 32px;
+  font-size: 15px;
+  color: #DDB97A;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.12s;
+  flex-shrink: 0;
+}
+.room-share-btn:hover { background: #7B4F1E; }
+
+/* ── Waiting banner ── */
+.waiting-banner {
+  background: #3D2510;
+  border: 2px dashed #5C3A1A;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #7B5A2E;
+  text-align: center;
+}
+
+/* ── Opponent name (non-editable) ── */
+.opp-name {
+  font-family: 'Baloo 2', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+}
+
+/* ── Toast ── */
+.toast {
+  position: fixed;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #5C3A1A;
+  color: #FFE0A0;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: 'Baloo 2', sans-serif;
+  padding: 8px 18px;
+  border-radius: 20px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 200;
+  animation: toast-in 0.2s ease;
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(6px); }
+  to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+}

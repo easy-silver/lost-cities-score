@@ -1,4 +1,6 @@
-import { useState, useMemo, useEffect, useRef } from 'react'
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
+import { ref, set, onValue, remove } from 'firebase/database'
+import { db } from './firebase'
 import './App.css'
 
 const EXPEDITIONS = [
@@ -15,14 +17,125 @@ const emptyExp = () => ({ invest: 0, cards: [] })
 const emptyPlayer = () => Object.fromEntries(EXPEDITIONS.map(e => [e.key, emptyExp()]))
 
 function calcScore({ invest, cards }) {
-  if (invest === 0 && cards.length === 0) return null
-  const sum = cards.reduce((a, b) => a + b, 0)
+  const list = Array.isArray(cards) ? cards : []
+  if (invest === 0 && list.length === 0) return null
+  const sum = list.reduce((a, b) => a + b, 0)
   return (sum - 20) * (invest + 1)
 }
 
-function ExpeditionCard({ exp, state, onChange, opponentCards, opponentInvest }) {
+// Firebase는 빈 배열을 null로, 배열을 객체로 저장하므로 정규화 필요
+function normalizeCards(raw) {
+  if (!raw) return []
+  if (Array.isArray(raw)) return raw
+  return Object.values(raw).map(Number).sort((a, b) => a - b)
+}
+
+function normalizePlayerData(raw) {
+  if (!raw) return null
+  return {
+    name: raw.name ?? '',
+    bonuses: raw.bonuses ?? 0,
+    expeditions: Object.fromEntries(
+      EXPEDITIONS.map(e => [e.key, {
+        invest: raw.expeditions?.[e.key]?.invest ?? 0,
+        cards: normalizeCards(raw.expeditions?.[e.key]?.cards),
+      }])
+    ),
+  }
+}
+
+function generateRoomCode() {
+  return Math.random().toString(36).slice(2, 8).toUpperCase()
+}
+
+// ── Lobby Screen ───────────────────────────────────────────────────────────────
+function LobbyScreen({ onJoin }) {
+  const [joinCode, setJoinCode] = useState(() => sessionStorage.getItem('lc_prefill_code') || '')
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    sessionStorage.removeItem('lc_prefill_code')
+  }, [])
+
+  const handleCreate = async () => {
+    setLoading(true)
+    const code = generateRoomCode()
+    await set(ref(db, `rooms/${code}`), {
+      player1: { name: '탐험가 1', expeditions: emptyPlayer(), bonuses: 0 },
+      player2: null,
+      createdAt: Date.now(),
+    })
+    localStorage.setItem('lc_room', code)
+    localStorage.setItem('lc_player', 'player1')
+    onJoin(code, 'player1')
+    setLoading(false)
+  }
+
+  const handleJoin = async () => {
+    const code = joinCode.trim().toUpperCase()
+    if (code.length < 4) { setError('방 코드를 입력하세요.'); return }
+    setLoading(true)
+    setError('')
+    onValue(ref(db, `rooms/${code}`), async (snap) => {
+      const data = snap.val()
+      if (!data) {
+        setError('존재하지 않는 방 코드입니다.')
+        setLoading(false)
+        return
+      }
+      if (data.player2) {
+        setError('이미 가득 찬 방입니다.')
+        setLoading(false)
+        return
+      }
+      await set(ref(db, `rooms/${code}/player2`), { name: '탐험가 2', expeditions: emptyPlayer(), bonuses: 0 })
+      localStorage.setItem('lc_room', code)
+      localStorage.setItem('lc_player', 'player2')
+      onJoin(code, 'player2')
+      setLoading(false)
+    }, { onlyOnce: true })
+  }
+
+  return (
+    <div className="app">
+      <header className="app-header">
+        <div className="app-eyebrow">✦ EXPEDITION LEDGER ✦</div>
+        <h1 className="app-title">로스트 시티</h1>
+        <div className="app-subtitle">점수 계산기</div>
+      </header>
+
+      <div className="lobby-panel">
+        <button className="lobby-create-btn" onClick={handleCreate} disabled={loading}>
+          {loading ? '생성 중...' : '🗺️ 새 게임 만들기'}
+        </button>
+
+        <div className="lobby-divider"><span>또는</span></div>
+
+        <div className="lobby-join">
+          <input
+            className="lobby-code-input"
+            placeholder="방 코드 입력"
+            value={joinCode}
+            onChange={e => { setJoinCode(e.target.value.toUpperCase()); setError('') }}
+            onKeyDown={e => e.key === 'Enter' && handleJoin()}
+            maxLength={8}
+          />
+          <button className="lobby-join-btn" onClick={handleJoin} disabled={loading}>
+            참가
+          </button>
+        </div>
+        {error && <div className="lobby-error">{error}</div>}
+      </div>
+    </div>
+  )
+}
+
+// ── Expedition Card ────────────────────────────────────────────────────────────
+function ExpeditionCard({ exp, state, onChange, opponentCards, opponentInvest, readOnly }) {
   const score = calcScore(state)
   const started = score !== null
+
   const toggleCard = (n) => {
     onChange(prev => {
       const cards = prev.cards.includes(n)
@@ -37,7 +150,7 @@ function ExpeditionCard({ exp, state, onChange, opponentCards, opponentInvest })
   }
 
   return (
-    <div className="exp-card" style={{ background: exp.bg, border: `2px solid ${exp.border}` }}>
+    <div className="exp-card" style={{ background: exp.bg, border: `2px solid ${exp.border}`, opacity: readOnly ? 0.65 : 1 }}>
       <div className="exp-header">
         <span className="exp-title" style={{ color: exp.text }}>
           {exp.icon} {exp.label} 원정대
@@ -50,8 +163,8 @@ function ExpeditionCard({ exp, state, onChange, opponentCards, opponentInvest })
               <button
                 key={n}
                 className={`invest-multi-btn${blocked ? ' invest-multi-btn--blocked' : ''}`}
-                onClick={() => toggleInvest(n)}
-                disabled={blocked}
+                onClick={() => !readOnly && toggleInvest(n)}
+                disabled={blocked || readOnly}
                 title={blocked ? '상대방이 사용 중인 연구 카드' : undefined}
                 style={blocked
                   ? { background: 'transparent', color: exp.chipOff, borderColor: exp.chipOff, opacity: 0.3 }
@@ -77,12 +190,12 @@ function ExpeditionCard({ exp, state, onChange, opponentCards, opponentInvest })
               key={n}
               className={`chip${on ? ' chip--on' : ''}${blocked ? ' chip--blocked' : ''}`}
               onTouchEnd={(e) => {
-                if (blocked) return
+                if (blocked || readOnly) return
                 e.preventDefault()
                 toggleCard(n)
               }}
-              onClick={() => toggleCard(n)}
-              disabled={blocked}
+              onClick={() => !readOnly && !blocked && toggleCard(n)}
+              disabled={blocked || readOnly}
               title={blocked ? '상대방이 선택한 카드' : undefined}
               style={blocked
                 ? { background: 'transparent', color: exp.chipOff, borderColor: exp.chipOff }
@@ -96,27 +209,45 @@ function ExpeditionCard({ exp, state, onChange, opponentCards, opponentInvest })
           )
         })}
       </div>
-
     </div>
   )
 }
 
-export default function App() {
-  const [players, setPlayers] = useState([emptyPlayer(), emptyPlayer()])
-  const [names, setNames] = useState(['탐험가 1', '탐험가 2'])
-  const [active, setActive] = useState(0)
+// ── Main Game ──────────────────────────────────────────────────────────────────
+function GameScreen({ roomCode, playerKey, onLeave }) {
+  const opponentKey = playerKey === 'player1' ? 'player2' : 'player1'
+  const defaultName = playerKey === 'player1' ? '탐험가 1' : '탐험가 2'
+
+  const [myData, setMyData] = useState({ name: defaultName, expeditions: emptyPlayer(), bonuses: 0 })
+  const [oppData, setOppData] = useState(null)
   const [showResult, setShowResult] = useState(false)
+  const [toast, setToast] = useState('')
   const [bonuses, setBonuses] = useState([0, 0])
   const [flipped, setFlipped] = useState([false, false])
   const [installPrompt, setInstallPrompt] = useState(null)
   const [showInstallBanner, setShowInstallBanner] = useState(false)
   const deferredPrompt = useRef(null)
+  const writeTimer = useRef(null)
 
+  // Subscribe to my own data from Firebase on first load (in case of refresh)
+  useEffect(() => {
+    onValue(ref(db, `rooms/${roomCode}/${playerKey}`), snap => {
+      const data = normalizePlayerData(snap.val())
+      if (data) setMyData(data)
+    }, { onlyOnce: true })
+  }, [roomCode, playerKey])
+
+  // Subscribe to opponent data
+  useEffect(() => {
+    const unsub = onValue(ref(db, `rooms/${roomCode}/${opponentKey}`), snap => setOppData(normalizePlayerData(snap.val())))
+    return () => unsub()
+  }, [roomCode, opponentKey])
+
+  // PWA install banner
   useEffect(() => {
     const handler = (e) => {
       e.preventDefault()
       deferredPrompt.current = e
-      setInstallPrompt(e)
       setShowInstallBanner(true)
     }
     window.addEventListener('beforeinstallprompt', handler)
@@ -127,50 +258,96 @@ export default function App() {
     if (!deferredPrompt.current) return
     deferredPrompt.current.prompt()
     const { outcome } = await deferredPrompt.current.userChoice
-    if (outcome === 'accepted') {
-      deferredPrompt.current = null
-      setInstallPrompt(null)
-    }
+    if (outcome === 'accepted') deferredPrompt.current = null
     setShowInstallBanner(false)
   }
 
-  const totals = useMemo(() =>
-    players.map((p, i) =>
-      EXPEDITIONS.reduce((sum, e) => sum + (calcScore(p[e.key]) ?? 0), 0) + bonuses[i] * 10
-    ), [players, bonuses])
+  const flushToFirebase = useCallback((data) => {
+    if (writeTimer.current) clearTimeout(writeTimer.current)
+    writeTimer.current = setTimeout(() => {
+      set(ref(db, `rooms/${roomCode}/${playerKey}`), data)
+    }, 300)
+  }, [roomCode, playerKey])
 
-  const leader = totals[0] === totals[1] ? null : totals[0] > totals[1] ? 0 : 1
-  const diff = Math.abs(totals[0] - totals[1])
-
-  const update = (expKey, next) => {
-    setPlayers(prev => {
-      const copy = prev.map(p => ({ ...p }))
-      const nextState = typeof next === 'function' ? next(copy[active][expKey]) : next
-      copy[active] = { ...copy[active], [expKey]: nextState }
-      return copy
+  const updateMyExp = (expKey, next) => {
+    setMyData(prev => {
+      const nextExpState = typeof next === 'function' ? next(prev.expeditions[expKey]) : next
+      const updated = { ...prev, expeditions: { ...prev.expeditions, [expKey]: nextExpState } }
+      flushToFirebase(updated)
+      return updated
     })
   }
 
-  const setBonus = (i, d) => {
-    setBonuses(prev => {
-      const next = [...prev]
-      const newVal = next[i] + d
-      if (newVal < 0 || newVal > 5) return prev
-      if (next[0] + next[1] + d > 5) return prev
-      next[i] = newVal
-      return next
+  const setMyBonus = (d) => {
+    setMyData(prev => {
+      const newVal = Math.max(0, Math.min(5, prev.bonuses + d))
+      const updated = { ...prev, bonuses: newVal }
+      flushToFirebase(updated)
+      return updated
     })
   }
 
-  const reset = () => {
+  const setMyName = (name) => {
+    setMyData(prev => {
+      const updated = { ...prev, name }
+      flushToFirebase(updated)
+      return updated
+    })
+  }
+
+  const myTotal = useMemo(() =>
+    EXPEDITIONS.reduce((s, e) => s + (calcScore(myData.expeditions[e.key]) ?? 0), 0) + myData.bonuses * 10
+  , [myData])
+
+  const oppTotal = useMemo(() =>
+    oppData
+      ? EXPEDITIONS.reduce((s, e) => s + (calcScore(oppData.expeditions?.[e.key] ?? emptyExp()) ?? 0), 0) + (oppData.bonuses ?? 0) * 10
+      : 0
+  , [oppData])
+
+  const myName = myData.name
+  const oppName = oppData?.name ?? '상대방'
+  const leader = myTotal === oppTotal ? null : myTotal > oppTotal ? 'me' : 'opp'
+  const diff = Math.abs(myTotal - oppTotal)
+
+  const p1Data = playerKey === 'player1' ? myData : oppData
+  const p2Data = playerKey === 'player2' ? myData : oppData
+  const p1Total = playerKey === 'player1' ? myTotal : oppTotal
+  const p2Total = playerKey === 'player2' ? myTotal : oppTotal
+  const p1Name  = playerKey === 'player1' ? myName  : oppName
+  const p2Name  = playerKey === 'player2' ? myName  : oppName
+
+  const showToast = (msg) => {
+    setToast(msg)
+    setTimeout(() => setToast(''), 1500)
+  }
+
+  const copyCode = async () => {
+    try { await navigator.clipboard.writeText(roomCode) } catch {}
+    showToast('코드 복사됨!')
+  }
+
+  const shareRoom = async () => {
+    const url = `${location.origin}${location.pathname}?room=${roomCode}`
+    if (navigator.share) {
+      try { await navigator.share({ title: '로스트 시티 점수 계산기', text: `방 코드: ${roomCode}`, url }) } catch {}
+    } else {
+      try { await navigator.clipboard.writeText(url) } catch {}
+      showToast('링크 복사됨!')
+    }
+  }
+
+  const reset = async () => {
     if (!window.confirm('새 게임을 시작할까요? 현재 점수가 초기화됩니다.')) return
-    setPlayers([emptyPlayer(), emptyPlayer()])
-    setNames(['탐험가 1', '탐험가 2'])
-    setActive(0)
-    setShowResult(false)
-    setBonuses([0, 0])
+    await remove(ref(db, `rooms/${roomCode}`))
+    localStorage.removeItem('lc_room')
+    localStorage.removeItem('lc_player')
     window.scrollTo({ top: 0, behavior: 'smooth' })
+    onLeave()
   }
+
+  const oppCards = (expKey) => oppData?.expeditions?.[expKey]?.cards ?? []
+  const oppInvest = (expKey) => oppData?.expeditions?.[expKey]?.invest ?? 0
 
   return (
     <div className="app">
@@ -180,36 +357,48 @@ export default function App() {
         <div className="app-subtitle">점수 계산기</div>
       </header>
 
-      {/* Score cards — tap to switch player */}
+      <div className="room-bar">
+        <span className="room-label">방 코드</span>
+        <button className="room-code" onClick={copyCode}>{roomCode}</button>
+        <button className="room-share-btn" onClick={shareRoom} title="공유">⬆</button>
+      </div>
+
       <div className="score-row">
-        {[0, 1].map(i => {
-          const isLeader = leader === i
-          const isActive = active === i
+        {[
+          { label: myName,  total: myTotal,  isMe: true },
+          { label: oppName, total: oppTotal, isMe: false },
+        ].map(({ label, total, isMe }) => {
+          const isLeader = leader === (isMe ? 'me' : 'opp')
           return (
-            <button
-              key={i}
-              className={`score-card ${isActive ? 'score-card--active' : ''} ${isLeader ? 'score-card--leader' : ''}`}
-              onClick={() => setActive(i)}
-            >
-              <div className="leader-banner" style={{ visibility: isLeader ? 'visible' : 'hidden' }}>
-                ♛ 선두!
-              </div>
-              <input
-                className="player-name"
-                value={names[i]}
-                onChange={e => { const n = [...names]; n[i] = e.target.value; setNames(n) }}
-                onClick={e => e.stopPropagation()}
-                maxLength={10}
-                style={{ color: isLeader ? '#FFE0A0' : '#C9A36A' }}
-              />
-              <div className="total-score" style={{ color: isLeader ? '#FFE0A0' : '#C9A36A' }}>
-                {totals[i]}
-              </div>
-            </button>
+            <div key={isMe ? 'me' : 'opp'} className={`score-card ${isMe ? 'score-card--active' : ''} ${isLeader ? 'score-card--leader' : ''}`}>
+              <div className="leader-banner" style={{ visibility: isLeader ? 'visible' : 'hidden' }}>♛ 선두!</div>
+              {isMe ? (
+                <input
+                  className="player-name"
+                  value={myName}
+                  onChange={e => setMyName(e.target.value)}
+                  maxLength={10}
+                  style={{ color: isLeader ? '#FFE0A0' : '#C9A36A' }}
+                />
+              ) : (
+                <div className="player-name opp-name" style={{ color: isLeader ? '#FFE0A0' : '#C9A36A' }}>
+                  {oppData ? label : '대기 중...'}
+                </div>
+              )}
+              <div className="total-score" style={{ color: isLeader ? '#FFE0A0' : '#C9A36A' }}>{total}</div>
+            </div>
           )
         })}
       </div>
 
+      {!oppData && (
+        <div className="waiting-banner">
+          상대방 입력 대기 중 — 방 코드를 공유하세요
+        </div>
+      )}
+
+      <div className="player-tab">
+        <span>{myName}의 원정대 입력 중</span>
       <div className="player-tab-row">
         <div className="player-tab">{names[active]}의 원정대 입력 중</div>
         <button className="flip-btn" onClick={() => setFlipped(v => { const n = [...v]; n[active] = !n[active]; return n })} title="원정대 순서 뒤집기">{flipped[active] ? '↑' : '↓'}</button>
@@ -220,10 +409,11 @@ export default function App() {
           <ExpeditionCard
             key={e.key}
             exp={e}
-            state={players[active][e.key]}
-            onChange={next => update(e.key, next)}
-            opponentCards={players[1 - active][e.key].cards}
-            opponentInvest={players[1 - active][e.key].invest}
+            state={myData.expeditions[e.key]}
+            onChange={next => updateMyExp(e.key, next)}
+            opponentCards={oppCards(e.key)}
+            opponentInvest={oppInvest(e.key)}
+            readOnly={false}
           />
         ))}
       </div>
@@ -231,25 +421,22 @@ export default function App() {
       <div className="bonus-panel">
         <div className="bonus-title">⭐ 보너스 카드 (각 10점)</div>
         <div className="bonus-row">
-          {[0, 1].map(i => {
-            const total = bonuses[0] + bonuses[1]
-            const canAdd = bonuses[i] < 5 && total < 5
-            const canSub = bonuses[i] > 0
-            return (
-              <div key={i} className="bonus-player">
-                <span className="bonus-player-name">{names[i]}</span>
-                <div className="bonus-ctrl">
-                  <button className="bonus-btn" onClick={() => setBonus(i, -1)} disabled={!canSub}>−</button>
-                  <span className="bonus-count">{bonuses[i]}</span>
-                  <button className="bonus-btn" onClick={() => setBonus(i, 1)} disabled={!canAdd}>+</button>
-                </div>
+          {[
+            { name: myName, val: myData.bonuses, isMe: true },
+            { name: oppName, val: oppData?.bonuses ?? 0, isMe: false },
+          ].map(({ name, val, isMe }) => (
+            <div key={isMe ? 'me' : 'opp'} className="bonus-player">
+              <span className="bonus-player-name">{name}</span>
+              <div className="bonus-ctrl">
+                <button className="bonus-btn" onClick={() => isMe && setMyBonus(-1)} disabled={!isMe || val <= 0}>−</button>
+                <span className="bonus-count">{val}</span>
+                <button className="bonus-btn" onClick={() => isMe && setMyBonus(1)} disabled={!isMe || val >= 5}>+</button>
               </div>
-            )
-          })}
+            </div>
+          ))}
         </div>
       </div>
 
-      {/* Full result */}
       <button className="result-toggle" onClick={() => setShowResult(v => !v)}>
         {showResult ? '▲ 결과 닫기' : '▼ 전체 결과 보기'}
       </button>
@@ -260,41 +447,37 @@ export default function App() {
             <thead>
               <tr>
                 <th>원정대</th>
-                {names.map((n, i) => <th key={i}>{n}</th>)}
+                <th>{p1Name}</th>
+                <th>{p2Name}</th>
               </tr>
             </thead>
             <tbody>
               {EXPEDITIONS.map(e => {
-                const scores = players.map(p => calcScore(p[e.key]))
+                const s1 = calcScore(p1Data?.expeditions?.[e.key] ?? emptyExp())
+                const s2 = calcScore(p2Data?.expeditions?.[e.key] ?? emptyExp())
                 return (
                   <tr key={e.key}>
                     <td className="result-exp">{e.icon} {e.label}</td>
-                    {scores.map((s, i) => (
-                      <td key={i} className={s !== null && s < 0 ? 'neg' : ''}>
-                        {s !== null ? s : '—'}
-                      </td>
-                    ))}
+                    <td className={s1 !== null && s1 < 0 ? 'neg' : ''}>{s1 !== null ? s1 : '—'}</td>
+                    <td className={s2 !== null && s2 < 0 ? 'neg' : ''}>{s2 !== null ? s2 : '—'}</td>
                   </tr>
                 )
               })}
               <tr>
                 <td className="result-exp">⭐ 보너스</td>
-                {bonuses.map((b, i) => (
-                  <td key={i}>{b > 0 ? `+${b * 10}` : '—'}</td>
-                ))}
+                <td>{(p1Data?.bonuses ?? 0) > 0 ? `+${(p1Data?.bonuses ?? 0) * 10}` : '—'}</td>
+                <td>{(p2Data?.bonuses ?? 0) > 0 ? `+${(p2Data?.bonuses ?? 0) * 10}` : '—'}</td>
               </tr>
               <tr className="total-row">
                 <td>합계</td>
-                {totals.map((t, i) => (
-                  <td key={i} className={leader === i ? 'winner-cell' : ''}>{t}</td>
-                ))}
+                <td className={leader === (playerKey === 'player1' ? 'me' : 'opp') ? 'winner-cell' : ''}>{p1Total}</td>
+                <td className={leader === (playerKey === 'player2' ? 'me' : 'opp') ? 'winner-cell' : ''}>{p2Total}</td>
               </tr>
             </tbody>
           </table>
-
           <div className="winner-banner-big">
             {leader !== null
-              ? `♛ ${names[leader]} 승리! (${diff}점 차)`
+              ? `♛ ${leader === 'me' ? myName : oppName} 승리! (${diff}점 차)`
               : '🤝 동점!'}
           </div>
         </div>
@@ -303,6 +486,8 @@ export default function App() {
       <button className="reset-btn" onClick={reset}>새 게임 시작</button>
 
       <div className="formula-note">(숫자 합계 − 20) × 연구 배율</div>
+
+      {toast && <div className="toast">{toast}</div>}
 
       {showInstallBanner && (
         <div className="install-banner">
@@ -315,4 +500,38 @@ export default function App() {
       )}
     </div>
   )
+}
+
+// ── Root ───────────────────────────────────────────────────────────────────────
+export default function App() {
+  const [room, setRoom] = useState(() => localStorage.getItem('lc_room'))
+  const [playerKey, setPlayerKey] = useState(() => localStorage.getItem('lc_player'))
+
+  // Handle ?room=XXXX shareable URL
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    const codeFromUrl = params.get('room')
+    if (codeFromUrl && !room) {
+      history.replaceState(null, '', location.pathname)
+      sessionStorage.setItem('lc_prefill_code', codeFromUrl.toUpperCase())
+      // Trigger re-render of lobby with prefilled code
+      setRoom(null)
+      setPlayerKey(null)
+    }
+  }, [])
+
+  const handleJoin = (code, key) => {
+    setRoom(code)
+    setPlayerKey(key)
+  }
+
+  const handleLeave = () => {
+    setRoom(null)
+    setPlayerKey(null)
+  }
+
+  if (room && playerKey) {
+    return <GameScreen roomCode={room} playerKey={playerKey} onLeave={handleLeave} />
+  }
+  return <LobbyScreen onJoin={handleJoin} />
 }
