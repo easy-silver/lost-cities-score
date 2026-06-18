@@ -367,7 +367,7 @@ function LobbyScreen({ onJoin, onHome }) {
   const trimmedName = myName.trim()
 
   const handleCreate = async () => {
-    if (!trimmedName) return
+    if (!trimmedName) { setError('이름을 입력하세요.'); return }
     setLoading(true)
     const code = generateRoomCode()
     await set(ref(db, `rooms/${code}`), {
@@ -382,6 +382,7 @@ function LobbyScreen({ onJoin, onHome }) {
   }
 
   const handleJoin = async () => {
+    if (!trimmedName) { setError('이름을 입력하세요.'); return }
     const code = joinCode.trim().toUpperCase()
     if (code.length < 4) { setError('방 코드를 입력하세요.'); return }
     setLoading(true)
@@ -413,12 +414,12 @@ function LobbyScreen({ onJoin, onHome }) {
           className="lobby-name-input"
           placeholder="이름 입력"
           value={myName}
-          onChange={e => setMyName(e.target.value)}
+          onChange={e => { setMyName(e.target.value); setError('') }}
           onKeyDown={e => e.key === 'Enter' && handleCreate()}
           maxLength={10}
         />
 
-        <button className="lobby-create-btn" onClick={handleCreate} disabled={loading || !trimmedName}>
+        <button className="lobby-create-btn" onClick={handleCreate} disabled={loading}>
           {loading ? '생성 중...' : '🗺️ 새 게임 만들기'}
         </button>
 
@@ -433,7 +434,7 @@ function LobbyScreen({ onJoin, onHome }) {
             onKeyDown={e => e.key === 'Enter' && handleJoin()}
             maxLength={8}
           />
-          <button className="lobby-join-btn" onClick={handleJoin} disabled={loading || !trimmedName}>참가</button>
+          <button className="lobby-join-btn" onClick={handleJoin} disabled={loading}>참가</button>
         </div>
 
         {error && <div className="lobby-error">{error}</div>}
