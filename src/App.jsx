@@ -409,7 +409,6 @@ function LobbyScreen({ onJoin, onHome }) {
       </header>
 
       <div className="lobby-panel">
-        <div className="lobby-name-label">내 이름</div>
         <input
           className="lobby-name-input"
           placeholder="이름 입력"
@@ -542,14 +541,15 @@ function GameScreen({ roomCode, playerKey, onLeave, onHome }) {
   }
 
   const copyCode = async () => {
-    try { await navigator.clipboard.writeText(roomCode) } catch {}
+    try { await navigator.clipboard.writeText(roomCode.trim()) } catch {}
     showToast('코드 복사됨!')
   }
 
   const shareRoom = async () => {
-    const url = `${location.origin}${location.pathname}?room=${roomCode}`
+    const code = roomCode.trim()
+    const url = `${location.origin}${location.pathname}?room=${code}`
     if (navigator.share) {
-      try { await navigator.share({ title: '로스트 시티 점수 계산기', text: roomCode, url }) } catch {}
+      try { await navigator.share({ title: '로스트 시티 점수 계산기', text: code, url }) } catch {}
     } else {
       try { await navigator.clipboard.writeText(url) } catch {}
       showToast('링크 복사됨!')
