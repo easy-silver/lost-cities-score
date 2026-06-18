@@ -35,7 +35,6 @@
 .home-panel {
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: 12px;
   padding: 8px 0;
 }
@@ -43,15 +42,14 @@
   background: #3D2510;
   border: 2px solid #5C3A1A;
   border-radius: 20px;
-  padding: 20px 10px;
+  padding: 20px 18px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   gap: 6px;
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s;
-  width: 50%;
+  width: 100%;
 }
 .home-mode-btn:hover {
   border-color: #C9A36A;
