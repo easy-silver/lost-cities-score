@@ -548,7 +548,7 @@ function GameScreen({ roomCode, playerKey, onLeave, onHome }) {
   const shareRoom = async () => {
     const url = `${location.origin}${location.pathname}?room=${roomCode}`
     if (navigator.share) {
-      try { await navigator.share({ title: '로스트 시티 점수 계산기', text: `방 코드: ${roomCode}`, url }) } catch {}
+      try { await navigator.share({ title: '로스트 시티 점수 계산기', text: roomCode, url }) } catch {}
     } else {
       try { await navigator.clipboard.writeText(url) } catch {}
       showToast('링크 복사됨!')
