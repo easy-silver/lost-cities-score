@@ -239,7 +239,7 @@ function GameScreen({ roomCode, playerKey, onLeave }) {
   const [showResult, setShowResult] = useState(false)
   const [toast, setToast] = useState('')
   const [bonuses, setBonuses] = useState([0, 0])
-  const [flipped, setFlipped] = useState([false, false])
+  const [flipped, setFlipped] = useState(false)
   const [installPrompt, setInstallPrompt] = useState(null)
   const [showInstallBanner, setShowInstallBanner] = useState(false)
   const deferredPrompt = useRef(null)
@@ -395,15 +395,13 @@ function GameScreen({ roomCode, playerKey, onLeave }) {
         </div>
       )}
 
-      <div className="player-tab">
-        <span>{myName}의 원정대 입력 중</span>
       <div className="player-tab-row">
-        <div className="player-tab">{names[active]}의 원정대 입력 중</div>
-        <button className="flip-btn" onClick={() => setFlipped(v => { const n = [...v]; n[active] = !n[active]; return n })} title="원정대 순서 뒤집기">{flipped[active] ? '↑' : '↓'}</button>
+        <div className="player-tab">{myName}의 원정대 입력 중</div>
+        <button className="flip-btn" onClick={() => setFlipped(v => !v)} title="원정대 순서 뒤집기">{flipped ? '↑' : '↓'}</button>
       </div>
 
       <div className="expeditions">
-        {(flipped[active] ? [...EXPEDITIONS].reverse() : EXPEDITIONS).map(e => (
+        {(flipped ? [...EXPEDITIONS].reverse() : EXPEDITIONS).map(e => (
           <ExpeditionCard
             key={e.key}
             exp={e}
