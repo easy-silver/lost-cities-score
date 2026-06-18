@@ -416,20 +416,12 @@ function GameScreen({ roomCode, playerKey, onLeave }) {
 
       <div className="bonus-panel">
         <div className="bonus-title">⭐ 보너스 카드 (각 10점)</div>
-        <div className="bonus-row">
-          {[
-            { name: myName, val: myData.bonuses, isMe: true },
-            { name: oppName, val: oppData?.bonuses ?? 0, isMe: false },
-          ].map(({ name, val, isMe }) => (
-            <div key={isMe ? 'me' : 'opp'} className="bonus-player">
-              <span className="bonus-player-name">{name}</span>
-              <div className="bonus-ctrl">
-                <button className="bonus-btn" onClick={() => isMe && setMyBonus(-1)} disabled={!isMe || val <= 0}>−</button>
-                <span className="bonus-count">{val}</span>
-                <button className="bonus-btn" onClick={() => isMe && setMyBonus(1)} disabled={!isMe || val >= 5}>+</button>
-              </div>
-            </div>
-          ))}
+        <div className="bonus-player">
+          <div className="bonus-ctrl">
+            <button className="bonus-btn" onClick={() => setMyBonus(-1)} disabled={myData.bonuses <= 0}>−</button>
+            <span className="bonus-count">{myData.bonuses}</span>
+            <button className="bonus-btn" onClick={() => setMyBonus(1)} disabled={myData.bonuses >= 5}>+</button>
+          </div>
         </div>
       </div>
 
