@@ -479,6 +479,9 @@
   flex-direction: column;
   gap: 16px;
   margin-top: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 .lobby-name-input {
   background: #2C1A0A;
@@ -528,10 +531,13 @@
 }
 .lobby-join {
   display: flex;
+  width: 100%;
+  box-sizing: border-box;
   gap: 8px;
 }
 .lobby-code-input {
   flex: 1;
+  min-width: 0;
   background: #2C1A0A;
   border: 2px solid #5C3A1A;
   border-radius: 12px;
