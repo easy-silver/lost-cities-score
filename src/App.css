@@ -424,6 +424,22 @@
   gap: 16px;
   margin-top: 8px;
 }
+.lobby-name-input {
+  background: #2C1A0A;
+  border: 2px solid #5C3A1A;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 15px;
+  font-weight: 700;
+  font-family: 'Baloo 2', sans-serif;
+  color: #DDB97A;
+  text-align: center;
+  width: 100%;
+  outline: none;
+  box-sizing: border-box;
+}
+.lobby-name-input:focus { border-color: #C9A36A; }
+.lobby-name-input::placeholder { color: #5C3A1A; font-weight: 600; }
 .lobby-create-btn {
   background: #7B4F1E;
   color: #FFE0A0;

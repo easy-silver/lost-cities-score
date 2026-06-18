@@ -50,6 +50,7 @@ function generateRoomCode() {
 
 // ── Lobby Screen ───────────────────────────────────────────────────────────────
 function LobbyScreen({ onJoin }) {
+  const [myName, setMyName] = useState('')
   const [joinCode, setJoinCode] = useState(() => sessionStorage.getItem('lc_prefill_code') || '')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -58,11 +59,15 @@ function LobbyScreen({ onJoin }) {
     sessionStorage.removeItem('lc_prefill_code')
   }, [])
 
+  const trimmedName = myName.trim()
+
   const handleCreate = async () => {
+    if (!trimmedName) return
     setLoading(true)
     const code = generateRoomCode()
+    const name = trimmedName
     await set(ref(db, `rooms/${code}`), {
-      player1: { name: '탐험가 1', expeditions: emptyPlayer(), bonuses: 0 },
+      player1: { name, expeditions: emptyPlayer(), bonuses: 0 },
       player2: null,
       createdAt: Date.now(),
     })
@@ -89,7 +94,9 @@ function LobbyScreen({ onJoin }) {
         setLoading(false)
         return
       }
-      await set(ref(db, `rooms/${code}/player2`), { name: '탐험가 2', expeditions: emptyPlayer(), bonuses: 0 })
+      if (!trimmedName) { setLoading(false); return }
+      const name = trimmedName
+      await set(ref(db, `rooms/${code}/player2`), { name, expeditions: emptyPlayer(), bonuses: 0 })
       localStorage.setItem('lc_room', code)
       localStorage.setItem('lc_player', 'player2')
       onJoin(code, 'player2')
@@ -106,7 +113,16 @@ function LobbyScreen({ onJoin }) {
       </header>
 
       <div className="lobby-panel">
-        <button className="lobby-create-btn" onClick={handleCreate} disabled={loading}>
+        <input
+          className="lobby-name-input"
+          placeholder="이름 입력"
+          value={myName}
+          onChange={e => setMyName(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && handleCreate()}
+          maxLength={10}
+        />
+
+        <button className="lobby-create-btn" onClick={handleCreate} disabled={loading || !trimmedName}>
           {loading ? '생성 중...' : '🗺️ 새 게임 만들기'}
         </button>
 
@@ -121,7 +137,7 @@ function LobbyScreen({ onJoin }) {
             onKeyDown={e => e.key === 'Enter' && handleJoin()}
             maxLength={8}
           />
-          <button className="lobby-join-btn" onClick={handleJoin} disabled={loading}>
+          <button className="lobby-join-btn" onClick={handleJoin} disabled={loading || !trimmedName}>
             참가
           </button>
         </div>
@@ -287,14 +303,6 @@ function GameScreen({ roomCode, playerKey, onLeave }) {
     })
   }
 
-  const setMyName = (name) => {
-    setMyData(prev => {
-      const updated = { ...prev, name }
-      flushToFirebase(updated)
-      return updated
-    })
-  }
-
   const myTotal = useMemo(() =>
     EXPEDITIONS.reduce((s, e) => s + (calcScore(myData.expeditions[e.key]) ?? 0), 0) + myData.bonuses * 10
   , [myData])
@@ -372,19 +380,9 @@ function GameScreen({ roomCode, playerKey, onLeave }) {
           return (
             <div key={isMe ? 'me' : 'opp'} className={`score-card ${isMe ? 'score-card--active' : ''} ${isLeader ? 'score-card--leader' : ''}`}>
               <div className="leader-banner" style={{ visibility: isLeader ? 'visible' : 'hidden' }}>♛ 선두!</div>
-              {isMe ? (
-                <input
-                  className="player-name"
-                  value={myName}
-                  onChange={e => setMyName(e.target.value)}
-                  maxLength={10}
-                  style={{ color: isLeader ? '#FFE0A0' : '#C9A36A' }}
-                />
-              ) : (
-                <div className="player-name opp-name" style={{ color: isLeader ? '#FFE0A0' : '#C9A36A' }}>
-                  {oppData ? label : '대기 중...'}
-                </div>
-              )}
+              <div className="player-name opp-name" style={{ color: isLeader ? '#FFE0A0' : '#C9A36A' }}>
+                {isMe ? label : (oppData ? label : '대기 중...')}
+              </div>
               <div className="total-score" style={{ color: isLeader ? '#FFE0A0' : '#C9A36A' }}>{total}</div>
             </div>
           )
